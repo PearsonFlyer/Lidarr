@@ -156,7 +156,7 @@ namespace NzbDrone.Core.MediaFiles
                     ImageSize = imageSize,
                     MusicBrainzReleaseCountry = IsoCountries.Find(release.Country.FirstOrDefault())?.TwoLetterCode,
                     MusicBrainzReleaseStatus = release.Status.ToLower(),
-                    MusicBrainzReleaseType = album.AlbumType.ToLower(),
+                    MusicBrainzReleaseType = GetReleaseType(album),
                     MusicBrainzReleaseId = release.ForeignReleaseId,
                     MusicBrainzArtistId = artist.ForeignArtistId,
                     MusicBrainzReleaseArtistId = albumartist.ForeignArtistId,
@@ -171,6 +171,21 @@ namespace NzbDrone.Core.MediaFiles
                 _logger.Error(ex, "Failed to get track metadata for {0}", trackfile.Path);
                 throw;
             }
+        }
+
+        // Primary type first, then any secondary types, separated by ";" (e.g. "album;live"), which Plex reads to group albums by type
+        private static string GetReleaseType(Album album)
+        {
+            var types = new List<string> { album.AlbumType.ToLowerInvariant() };
+
+            if (album.SecondaryTypes != null)
+            {
+                types.AddRange(album.SecondaryTypes
+                    .Where(t => t != SecondaryAlbumType.Studio)
+                    .Select(t => t.Name.ToLowerInvariant()));
+            }
+
+            return string.Join(";", types);
         }
 
         private void UpdateTrackfileSizeAndModified(TrackFile trackfile, string path)

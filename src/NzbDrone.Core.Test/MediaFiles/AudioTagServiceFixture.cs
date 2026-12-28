@@ -393,6 +393,45 @@ namespace NzbDrone.Core.Test.MediaFiles.AudioTagServiceFixture
         }
 
         [Test]
+        public void get_metadata_should_write_primary_type_only_if_no_secondary_types()
+        {
+            var file = GivenPopulatedTrackfile(0);
+            var album = file.Tracks.Value[0].AlbumRelease.Value.Album.Value;
+            album.AlbumType = "Album";
+            album.SecondaryTypes = new List<SecondaryAlbumType>();
+
+            var tag = Subject.GetTrackMetadata(file);
+
+            tag.MusicBrainzReleaseType.Should().Be("album");
+        }
+
+        [Test]
+        public void get_metadata_should_write_secondary_types_after_primary_type()
+        {
+            var file = GivenPopulatedTrackfile(0);
+            var album = file.Tracks.Value[0].AlbumRelease.Value.Album.Value;
+            album.AlbumType = "Album";
+            album.SecondaryTypes = new List<SecondaryAlbumType> { SecondaryAlbumType.Compilation, SecondaryAlbumType.Live };
+
+            var tag = Subject.GetTrackMetadata(file);
+
+            tag.MusicBrainzReleaseType.Should().Be("album;compilation;live");
+        }
+
+        [Test]
+        public void get_metadata_should_not_write_studio_secondary_type()
+        {
+            var file = GivenPopulatedTrackfile(0);
+            var album = file.Tracks.Value[0].AlbumRelease.Value.Album.Value;
+            album.AlbumType = "EP";
+            album.SecondaryTypes = new List<SecondaryAlbumType> { SecondaryAlbumType.Studio };
+
+            var tag = Subject.GetTrackMetadata(file);
+
+            tag.MusicBrainzReleaseType.Should().Be("ep");
+        }
+
+        [Test]
         public void should_not_fail_if_media_has_been_omitted()
         {
             // make sure that we aren't relying on index of items in
